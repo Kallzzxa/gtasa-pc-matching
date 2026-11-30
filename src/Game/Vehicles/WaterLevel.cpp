@@ -38,7 +38,8 @@
 
 extern "C"
 {
-    int32 DETAILEDWATERDIST = 48;
+    // clearer water, GTA V style: the detailed, wavy water reaches further from the camera (was 48)
+    int32 DETAILEDWATERDIST = 72;
 }
 
 CWaterVertex CWaterLevel::m_aVertices[NUM_WATER_VERTICES];
@@ -66,12 +67,13 @@ extern "C"
     float fWave2Ampl = 0.1f;
 }
 
-static int32 AlphaMain = 160;
+// clearer water, GTA V style: the main layer is more transparent, so the sea bed shows through (was 160)
+static int32 AlphaMain = 100;
 
 // PC's second and third layers' alphas (90 and 255) are variables here (the DWARF's statics, lines 1735-1736)
 extern "C"
 {
-    int32 AlphaSecond = 90;
+    int32 AlphaSecond = 55;
     int32 HighLightAlpha = 255;
     uint8 nWakeAlpha = 192;
     float fUnder1 = 4.0f;
@@ -81,8 +83,9 @@ extern "C"
     float CurrentTextureShiftV = 0.5f;
     float CurrentTextureShiftSecondU = 0.5f;
     float CurrentTextureShiftSecondV = 0.5f;
-    // the highlight layer's texture scale (Android's 0.1f), a variable on PC (the DWARF's static, line 1758)
-    float TEXTURE_SCALE_HIGHLIGHT = 0.1f;
+    // the highlight layer's texture scale (Android's 0.1f), a variable on PC (the DWARF's static, line 1758):
+    // smaller, so the sun glint is broader and softer, and the water looks cleaner (was 0.1f)
+    float TEXTURE_SCALE_HIGHLIGHT = 0.06f;
     // real name unknown: nothing on PC reads these three values and 32 floats, between TEXTURE_SCALE_HIGHLIGHT and
     // MultX in the original's .data, with no counterpart in Android or the DWARF (was part of unk_8d3834); cl 8-aligns
     // an array this large, as the original's zeros before it say
@@ -116,11 +119,13 @@ extern "C"
     // real name unknown: named from its use in CWaterLevel::RenderWater (was unk_8d3928)
     float fHighLightRandomRange = 0.01f;
     // real name unknown: named from its use in CWaterLevel::RenderWater (was unk_8d392c)
-    float fTextureScrollSpeed = 0.04f;
+    // the water's scroll speed (Android's 0.04f): a little faster, so the texture drift reads as moving water (was 0.04f)
+    float fTextureScrollSpeed = 0.06f;
     // real name unknown: named from its use in CWaterLevel::RenderWater (was unk_8d3930)
     int32 nWaterTextureAddress = 1;
     // real name unknown: named from its use in CWaterLevel::RenderWater (was unk_8d3934)
-    float fDetailedSeaBedDist = 600.0f;
+    // the detailed sea bed's distance: twice as far, so the bottom stays visible in clear water (was 600.0f)
+    float fDetailedSeaBedDist = 1200.0f;
 }
 
 
@@ -203,9 +208,10 @@ extern "C"
     Int32 CameraRangeMaxY;
 }
 
-const float BigWavesMult = 2.0f;
-const float SmallWavesMult1 = 1.0f;
-const float SmallWavesMult2 = 0.5f;
+// bigger waves, GTA V style: the big swells and the chop are taller, so the sea visibly moves (was 2.0f, 1.0f, 0.5f)
+const float BigWavesMult = 3.5f;
+const float SmallWavesMult1 = 1.5f;
+const float SmallWavesMult2 = 0.8f;
 
 extern "C"
 {
