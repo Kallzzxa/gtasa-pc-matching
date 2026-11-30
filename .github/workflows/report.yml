@@ -53,6 +53,16 @@ jobs:
         timeout-minutes: 30
         run: nix-shell nix/ci-shell.nix --run 'python3 tools/build.py --nonmatching --link-only'
 
+      - name: Upload the exes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gta-sa-exes
+          path: |
+            build/gta_sa.exe
+            build/gta_sa_normal.exe
+            build/gta_sa_nonmatching.exe
+
       - name: Write the report
         run: nix-shell nix/ci-shell.nix --run 'python3 tools/report.py --summary'
 
