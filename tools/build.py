@@ -1425,10 +1425,14 @@ def ready_object(path, rows, suffix="", aliases=None, nonmatching=False, data=()
     return ready
 
 
-def placement(ready, name, size, fill):
-    """Lines of the script that put a section here, at its original size when that matters."""
+def placement(ready, name, size, fill, align=0):
+    """Lines of the script that put a section here, at its original size when that matters. align, when set, aligns
+    it before its label, so the label is the section's start: the non-matching build's sections flow, and one whose
+    data a 16-byte-aligned SSE load reads (the C runtime's pow tables) lands misaligned without it, while the
+    matching build's are at fixed addresses, and need none."""
     base = f"__placed_{name[1:]}"
-    lines = [f"    {base} = .;", f'    "{ready}"({name})']
+    lines = [f"    . = ALIGN({align:#x});"] if align else []
+    lines += [f"    {base} = .;", f'    "{ready}"({name})']
     if size:
         lines.append(f"    FILL({int(fill, 16) * 0x01010101:#x}); . = {base} + {size}; FILL(0);")
     return lines
@@ -1478,6 +1482,10 @@ def script_lines(files, placed, readies, fixed, padded, aliases, library_objects
     data_starts = sorted(data)
     emitted = set()
     lines = ["SECTIONS", "{"]
+    # the non-matching build's sections flow, so each is aligned to 16 before its label, or data a 16-byte-aligned
+    # SSE load reads (the C runtime's pow tables) lands misaligned and faults at runtime; the matching build's
+    # sections are at fixed addresses, and need none
+    align = 0 if fixed else 16
     for name, address, prefixes, inputs in SECTIONS:
         at = f" {address:#x}" if address and (fixed or address == CODE_START) else " ALIGN(0x1000)"
         lines.append(f"  {name}{at} : {{")
@@ -1508,10 +1516,11 @@ def script_lines(files, placed, readies, fixed, padded, aliases, library_objects
                         # a library's common, which has no section: its room, which its label in the references is
                         # put on (libraries.labels), in either build, as nothing else gives it any
                         base = f"__placed_{libraries.section_name(slot)[1:]}"
+                        lines += [f"    . = ALIGN({align:#x});"] if align else []
                         lines += [f"    {base} = .;", f"    . = {base} + {size};"]
                         continue
                     obj = os.path.relpath(library_objects[slot], ROOT).replace(os.sep, "/")
-                    lines += placement(obj, libraries.section_name(slot), size * padded, fill)
+                    lines += placement(obj, libraries.section_name(slot), size * padded, fill, align)
                 continue
             if not free[i]:
                 continue
@@ -1526,12 +1535,13 @@ def script_lines(files, placed, readies, fixed, padded, aliases, library_objects
                         # a common has no section, so its room is all it has, in either build: the non-matching one
                         # gave it none once, and its labels (config/labels/) then fell on whatever ld put next (#3757)
                         base = f"__placed_{data_section_name(int(row['address'], 16))[1:]}"
+                        lines += [f"    . = ALIGN({align:#x});"] if align else []
                         lines += [f"    {base} = .;", f"    . = {base} + {int(row['size'])};"]
                         continue
                     last = path == here[-1] and row is rows[-1] and int(row["fill"], 16) == 0
                     size = 0 if last else int(row["size"]) * padded
                     lines += placement(readies[row["source"]], data_section_name(int(row["address"], 16)), size,
-                                       row["fill"])
+                                       row["fill"], align)
                 continue
             if start in placed:
                 row = placed[start]
@@ -1539,22 +1549,24 @@ def script_lines(files, placed, readies, fixed, padded, aliases, library_objects
                 # alignment and the rest is virtual (_rwProcessorForceSinglePrecision's slot runs to 858000, the file's
                 # _rwcseg to 857600)
                 size = 0 if path == here[-1] and int(row["fill"], 16) == 0 else int(row["size"]) * padded
-                lines += placement(readies[row["source"]], section_name(start), size, row["fill"])
+                lines += placement(readies[row["source"]], section_name(start), size, row["fill"], align)
             elif start in funclet_starts:
                 row = funclet_starts[start]
                 name = funclet_name(int(row["address"], 16))
-                lines += placement(readies[row["source"]], name, int(row["funclet_size"]) * padded, row["funclet_fill"])
+                lines += placement(readies[row["source"]], name, int(row["funclet_size"]) * padded, row["funclet_fill"], align)
             elif start in imported:
                 row = imported[start]
-                lines += placement(thunk_object, thunks.section_name(start), int(row["size"]) * padded, row["fill"])
+                lines += placement(thunk_object, thunks.section_name(start), int(row["size"]) * padded, row["fill"], align)
             elif path == RESOURCE_FILE:
                 obj = os.path.relpath(RESOURCE_OBJECT, ROOT).replace(os.sep, "/")
                 # named as a placed function's start is, which check-relocation.py maps addresses by
+                lines += [f"    . = ALIGN({align:#x});"] if align else []
                 lines.append("    __placed_resources = .;")
                 lines += [f'    "{obj}"({section})' for section in inputs]
             elif start not in funclet_files:
                 # the same spelling as the response file's, or ld on Windows loads the object a second time
                 obj = os.path.relpath(object_path(path), ROOT).replace(os.sep, "/")
+                lines += [f"    . = ALIGN({align:#x});"] if align else []
                 lines += [f'    "{obj}"({section})' for section in inputs]
         lines.append("  }")
     if not fixed:
