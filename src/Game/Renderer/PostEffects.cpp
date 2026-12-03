@@ -577,7 +577,7 @@ void CPostEffects::ScriptCCTVSwitch(bool n)
     m_bCCTV = n;
 }
 
-static void ModernPostFX(RwRaster *pFrontBuffer, RwIm2DVertex *pVerts, RwImVertexIndex *pIndices)
+__forceinline static void ModernPostFX(RwRaster *pFrontBuffer, RwIm2DVertex *pVerts, RwImVertexIndex *pIndices)
 {
     if (!g_bModernPostInitAttempted)
     {
