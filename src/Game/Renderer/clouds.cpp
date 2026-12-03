@@ -948,6 +948,10 @@ void CClouds::VolumetricCloudsRender()
     FxQuality_e fxq = g_fx.GetFxQuality();
 
     m_fVolumetricCloudDensity = 1.0f;
+    if (fxq == FX_QUALITY_MEDIUM)
+        m_fVolumetricCloudDensity = 1.0f;
+    if (fxq == FX_QUALITY_LOW)
+        m_fVolumetricCloudDensity = 1.0f;
 
     m_VolumetricCloudsUsedNum = m_fVolumetricCloudDensity * NUM_VOLUMETRIC_CLOUDS;
     if (m_VolumetricCloudsUsedNum <= 0)
