@@ -1639,7 +1639,7 @@ def link_with_ld(files, output, placed, fixed, padded, extra=(), name="", as_mat
         if not path:
             sys.exit(f"{source} didn't compile")
         suffix = f".{name or 'original'}" if any(row["status"] != MATCHING for row in rows_of[source]) else ""
-        ready = ready_object(path, rows_of[source], suffix, aliases, nonmatching or (name == "nonmatching"),
+        ready = ready_object(path, rows_of[source], suffix, aliases, nonmatching or (not fixed),
                              data_of[source], source, contested, aliased)
         readies[source] = os.path.relpath(ready, ROOT).replace(os.sep, "/")
     os.makedirs(OBJ, exist_ok=True)
