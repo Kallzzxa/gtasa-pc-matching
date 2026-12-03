@@ -40,8 +40,39 @@
 #include "../Vehicles/Automobile.h"
 #include "../ModelInfo/VehicleModelInfo.h"
 #include "../Weapons/Weapon.h"
+#include "../../../deps/dx90bsdk/sdk/Include/d3dx9.h"
 
 #include "../Core/Globals.h"
+
+static void *g_pModernPostPS = NULL;
+static bool g_bModernPostInitAttempted = false;
+
+static const char *g_szModernPostHLSL =
+    "sampler2D sScreen : register(s0);\n"
+    "float4 gInvScreen : register(c0);\n"
+    "float4 main(float2 uv : TEXCOORD0) : COLOR0\n"
+    "{\n"
+    "    float3 col = tex2D(sScreen, uv).rgb;\n"
+    "    float2 texel = gInvScreen.xy * 1.5;\n"
+    "    float3 blur = (\n"
+    "        tex2D(sScreen, uv + float2( texel.x,  texel.y)).rgb +\n"
+    "        tex2D(sScreen, uv + float2(-texel.x,  texel.y)).rgb +\n"
+    "        tex2D(sScreen, uv + float2( texel.x, -texel.y)).rgb +\n"
+    "        tex2D(sScreen, uv + float2(-texel.x, -texel.y)).rgb\n"
+    "    ) * 0.25;\n"
+    "    float3 bloom = max(blur - 0.62, 0.0) * 0.45;\n"
+    "    col = col + (col - blur) * 0.14 + bloom;\n"
+    "    // Filmic ACES-like tone curve\n"
+    "    float3 x = col * 1.08;\n"
+    "    col = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);\n"
+    "    // Subtle saturation boost\n"
+    "    float luma = dot(col, float3(0.299, 0.587, 0.114));\n"
+    "    col = lerp(float3(luma, luma, luma), col, 1.12);\n"
+    "    // Subtle vignette\n"
+    "    float2 d = uv - 0.5;\n"
+    "    col *= saturate(1.0 - dot(d, d) * 0.22);\n"
+    "    return float4(saturate(col), 1.0);\n"
+    "}\n";
 
 // the globals set at startup (their static initialisers)
 float CPostEffects::m_fNightVisionSwitchOnFXCount = m_fNightVisionSwitchOnFXTime;
@@ -502,6 +533,12 @@ void CPostEffects::DrawQuadSetDefaultUVs()
 
 void CPostEffects::Close()
 {
+    if (g_pModernPostPS)
+    {
+        RwD3D9DeletePixelShader(g_pModernPostPS);
+        g_pModernPostPS = NULL;
+    }
+    g_bModernPostInitAttempted = false;
     RwRasterDestroy(m_pGrainRaster);
     if (pRasterFrontBuffer)
     {
@@ -827,6 +864,50 @@ void CPostEffects::Render()
     }
     else
         gfWaterGreen = 0.0f;
+
+    if (!g_bModernPostInitAttempted)
+    {
+        g_bModernPostInitAttempted = true;
+        LPD3DXBUFFER pCode = NULL;
+        if (SUCCEEDED(D3DXCompileShader(g_szModernPostHLSL, (UINT)strlen(g_szModernPostHLSL), NULL, NULL, "main",
+                                        "ps_2_0", 0, &pCode, NULL, NULL)) &&
+            pCode)
+        {
+            RwD3D9CreatePixelShader((const RwUInt32 *)pCode->GetBufferPointer(), &g_pModernPostPS);
+            pCode->Release();
+        }
+    }
+
+    if (g_pModernPostPS && pRasterFrontBuffer)
+    {
+        RwCameraEndUpdate(Scene.camera);
+        RwRasterPushContext(pRasterFrontBuffer);
+        RwRasterRenderFast(RwCameraGetRaster(Scene.camera), 0, 0);
+        RwRasterPopContext();
+        RsCameraBeginUpdate(Scene.camera);
+
+        float invScreen[4] = {1.0f / (float)RsGlobal.screenWidth, 1.0f / (float)RsGlobal.screenHeight, 0.0f, 0.0f};
+        RwD3D9SetPixelShaderConstant(0, invScreen, 1);
+
+        RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+        RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, pRasterFrontBuffer);
+        RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+
+        RwD3D9SetPixelShader(g_pModernPostPS);
+        RwIm2DVertexSetIntRGBA(&pe_vertex[0], 255, 255, 255, 255);
+        RwIm2DVertexSetIntRGBA(&pe_vertex[1], 255, 255, 255, 255);
+        RwIm2DVertexSetIntRGBA(&pe_vertex[2], 255, 255, 255, 255);
+        RwIm2DVertexSetIntRGBA(&pe_vertex[3], 255, 255, 255, 255);
+        RwIm2DRenderIndexedPrimitive(rwPRIMTYPETRILIST, pe_vertex, 4, pe_index, 6);
+        RwD3D9SetPixelShader(NULL);
+
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+    }
 
     if (m_bCCTV)
         CCTV();
