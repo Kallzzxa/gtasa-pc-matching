@@ -128,15 +128,7 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants, RwInt32 numTriPlants
         CVector diff = pCurrTriPlant->center - m_vecCameraPos;
         const float dist = diff.Magnitude();
 
-        float farDist = 0.0f;
-        if (g_fx.GetFxQuality() >= FX_QUALITY_HIGH)
-        {
-            farDist = m_farDist;
-        }
-        else
-        {
-            farDist = m_farDist * 0.5f;
-        }
+        float farDist = m_farDist;
 
         const float farFadeLimit = farDist + GRASS_FAR_FADE_DIST;
 
@@ -176,7 +168,7 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants, RwInt32 numTriPlants
 
         SetMaterialColourAndTexture(pAtomic, PCcolour, pCurrTriPlant->texture_ptr);
 
-        const int32 count = pCurrTriPlant->num_plants;
+        const int32 count = (int32)(pCurrTriPlant->num_plants * 1.5f);
         for (int32 i = 0; i < count; i++)
         {
             const float s = CGeneral::GetRandomNumberInRange(0.0f, 1.0f);

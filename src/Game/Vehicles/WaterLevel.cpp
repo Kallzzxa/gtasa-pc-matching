@@ -1777,7 +1777,7 @@ void CWaterLevel::RenderHighDetailWaterTriangle_OneLayer(Int32 X1, Int32 Y1, CRe
                 CalculateWavesForCoordinate(CalculatedCoorsX, CalculatedCoorsY, BigWaves * Amplitude,
                                             SmallWaves * Amplitude, &CalculatedCoorsZ, &Shading, &HighLight,
                                             &VecForWaterNormalCalculation);
-                Shading = 0.577f;
+                Shading = CMaths::Max(0.35f, CMaths::Min(1.0f, Shading));
                 RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored],
                                  BaseTextureU + XLoop * DeltaCoorsXDirX * 0.08f);
                 RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored],

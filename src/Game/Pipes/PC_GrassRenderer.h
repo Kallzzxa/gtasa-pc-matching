@@ -54,8 +54,8 @@ enum
 // the far one over which the plants fade out. Real names unknown: Android has the literals
 #define GRASS_DEFAULT_FAR_ALPHA_DIST 10.0f  // real name unknown
 #define GRASS_CLOSE_ALPHA_DIST 3.0f  // real name unknown
-#define GRASS_FAR_ALPHA_DIST 60.0f  // real name unknown
-#define GRASS_FAR_FADE_DIST 20.0f  // real name unknown
+#define GRASS_FAR_ALPHA_DIST 120.0f  // real name unknown
+#define GRASS_FAR_FADE_DIST 40.0f  // real name unknown
 
 class CPPTriPlantBuffer
 {

@@ -31,7 +31,7 @@ static UInt8 BowGreen[NUM_RAINBOW_BANDS] = {0, 15, 30, 30, 0, 0};
 static UInt8 BowBlue[NUM_RAINBOW_BANDS] = {0, 0, 0, 10, 30, 30};
 
 float CClouds::m_fVolumetricCloudDensity = 1.0f;
-bool CClouds::m_bVolumetricCloudHeightSwitch = true;
+bool CClouds::m_bVolumetricCloudHeightSwitch = false;
 float CClouds::m_fVolumetricCloudWindMoveFactor = 0.1f;
 
 // real name unknown: nothing in the original refers to c6aa80-c6aa83, between gpCloudTex and the header constants (the
@@ -948,10 +948,6 @@ void CClouds::VolumetricCloudsRender()
     FxQuality_e fxq = g_fx.GetFxQuality();
 
     m_fVolumetricCloudDensity = 1.0f;
-    if (fxq == FX_QUALITY_MEDIUM)
-        m_fVolumetricCloudDensity = 0.66f;
-    if (fxq == FX_QUALITY_LOW)
-        m_fVolumetricCloudDensity = 0.5f;
 
     m_VolumetricCloudsUsedNum = m_fVolumetricCloudDensity * NUM_VOLUMETRIC_CLOUDS;
     if (m_VolumetricCloudsUsedNum <= 0)
