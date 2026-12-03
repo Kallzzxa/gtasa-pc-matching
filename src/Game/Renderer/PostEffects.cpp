@@ -47,33 +47,6 @@
 static void *g_pModernPostPS = NULL;
 static bool g_bModernPostInitAttempted = false;
 
-static const char *g_szModernPostHLSL =
-    "sampler2D sScreen : register(s0);\n"
-    "float4 gInvScreen : register(c0);\n"
-    "float4 main(float2 uv : TEXCOORD0) : COLOR0\n"
-    "{\n"
-    "    float3 col = tex2D(sScreen, uv).rgb;\n"
-    "    float2 texel = gInvScreen.xy * 1.5;\n"
-    "    float3 blur = (\n"
-    "        tex2D(sScreen, uv + float2( texel.x,  texel.y)).rgb +\n"
-    "        tex2D(sScreen, uv + float2(-texel.x,  texel.y)).rgb +\n"
-    "        tex2D(sScreen, uv + float2( texel.x, -texel.y)).rgb +\n"
-    "        tex2D(sScreen, uv + float2(-texel.x, -texel.y)).rgb\n"
-    "    ) * 0.25;\n"
-    "    float3 bloom = max(blur - 0.62, 0.0) * 0.45;\n"
-    "    col = col + (col - blur) * 0.14 + bloom;\n"
-    "    // Filmic ACES-like tone curve\n"
-    "    float3 x = col * 1.08;\n"
-    "    col = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);\n"
-    "    // Subtle saturation boost\n"
-    "    float luma = dot(col, float3(0.299, 0.587, 0.114));\n"
-    "    col = lerp(float3(luma, luma, luma), col, 1.12);\n"
-    "    // Subtle vignette\n"
-    "    float2 d = uv - 0.5;\n"
-    "    col *= saturate(1.0 - dot(d, d) * 0.22);\n"
-    "    return float4(saturate(col), 1.0);\n"
-    "}\n";
-
 // the globals set at startup (their static initialisers)
 float CPostEffects::m_fNightVisionSwitchOnFXCount = m_fNightVisionSwitchOnFXTime;
 Int32 CPostEffects::m_HeatHazeFXScanSizeX = SCREEN_SCALE_X(24.0f);
@@ -868,8 +841,31 @@ void CPostEffects::Render()
     if (!g_bModernPostInitAttempted)
     {
         g_bModernPostInitAttempted = true;
+        const char *szModernPostHLSL =
+            "sampler2D sScreen : register(s0);\n"
+            "float4 gInvScreen : register(c0);\n"
+            "float4 main(float2 uv : TEXCOORD0) : COLOR0\n"
+            "{\n"
+            "    float3 col = tex2D(sScreen, uv).rgb;\n"
+            "    float2 texel = gInvScreen.xy * 1.5;\n"
+            "    float3 blur = (\n"
+            "        tex2D(sScreen, uv + float2( texel.x,  texel.y)).rgb +\n"
+            "        tex2D(sScreen, uv + float2(-texel.x,  texel.y)).rgb +\n"
+            "        tex2D(sScreen, uv + float2( texel.x, -texel.y)).rgb +\n"
+            "        tex2D(sScreen, uv + float2(-texel.x, -texel.y)).rgb\n"
+            "    ) * 0.25;\n"
+            "    float3 bloom = max(blur - 0.62, 0.0) * 0.45;\n"
+            "    col = col + (col - blur) * 0.14 + bloom;\n"
+            "    float3 x = col * 1.08;\n"
+            "    col = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);\n"
+            "    float luma = dot(col, float3(0.299, 0.587, 0.114));\n"
+            "    col = lerp(float3(luma, luma, luma), col, 1.12);\n"
+            "    float2 d = uv - 0.5;\n"
+            "    col *= saturate(1.0 - dot(d, d) * 0.22);\n"
+            "    return float4(saturate(col), 1.0);\n"
+            "}\n";
         LPD3DXBUFFER pCode = NULL;
-        if (SUCCEEDED(D3DXCompileShader(g_szModernPostHLSL, (UINT)strlen(g_szModernPostHLSL), NULL, NULL, "main",
+        if (SUCCEEDED(D3DXCompileShader(szModernPostHLSL, (UINT)strlen(szModernPostHLSL), NULL, NULL, "main",
                                         "ps_2_0", 0, &pCode, NULL, NULL)) &&
             pCode)
         {
