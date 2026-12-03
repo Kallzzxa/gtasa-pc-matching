@@ -577,7 +577,7 @@ void CPostEffects::ScriptCCTVSwitch(bool n)
     m_bCCTV = n;
 }
 
-static void ModernPostFX()
+static void ModernPostFX(RwRaster *pFrontBuffer, RwIm2DVertex *pVerts, RwImVertexIndex *pIndices)
 {
     if (!g_bModernPostInitAttempted)
     {
@@ -615,10 +615,10 @@ static void ModernPostFX()
         }
     }
 
-    if (g_pModernPostPS && pRasterFrontBuffer)
+    if (g_pModernPostPS && pFrontBuffer)
     {
         RwCameraEndUpdate(Scene.camera);
-        RwRasterPushContext(pRasterFrontBuffer);
+        RwRasterPushContext(pFrontBuffer);
         RwRasterRenderFast(RwCameraGetRaster(Scene.camera), 0, 0);
         RwRasterPopContext();
         RsCameraBeginUpdate(Scene.camera);
@@ -630,15 +630,15 @@ static void ModernPostFX()
         RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
         RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
         RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, pRasterFrontBuffer);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, pFrontBuffer);
         RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
 
         RwD3D9SetPixelShader(g_pModernPostPS);
-        RwIm2DVertexSetIntRGBA(&pe_vertex[0], 255, 255, 255, 255);
-        RwIm2DVertexSetIntRGBA(&pe_vertex[1], 255, 255, 255, 255);
-        RwIm2DVertexSetIntRGBA(&pe_vertex[2], 255, 255, 255, 255);
-        RwIm2DVertexSetIntRGBA(&pe_vertex[3], 255, 255, 255, 255);
-        RwIm2DRenderIndexedPrimitive(rwPRIMTYPETRILIST, pe_vertex, 4, pe_index, 6);
+        RwIm2DVertexSetIntRGBA(&pVerts[0], 255, 255, 255, 255);
+        RwIm2DVertexSetIntRGBA(&pVerts[1], 255, 255, 255, 255);
+        RwIm2DVertexSetIntRGBA(&pVerts[2], 255, 255, 255, 255);
+        RwIm2DVertexSetIntRGBA(&pVerts[3], 255, 255, 255, 255);
+        RwIm2DRenderIndexedPrimitive(rwPRIMTYPETRILIST, pVerts, 4, pIndices, 6);
         RwD3D9SetPixelShader(NULL);
 
         RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
@@ -908,7 +908,7 @@ void CPostEffects::Render()
     else
         gfWaterGreen = 0.0f;
 
-    ModernPostFX();
+    ModernPostFX(pRasterFrontBuffer, pe_vertex, pe_index);
 
     if (m_bCCTV)
         CCTV();
