@@ -1410,6 +1410,7 @@ def ready_object(path, rows, suffix="", aliases=None, nonmatching=False, data=()
     for index, symbol in obj.symbols.items():
         if symbol["name"] in contested and symbol["name"] in own and symbol["section"] == 0:
             obj.externalise(index, own[symbol["name"]])
+    used_sections = {obj.symbols[index]["section"] - 1 for index in used if obj.symbols[index]["section"] > 0}
     for i, section in enumerate(obj.sections):
         if i in placed:
             if i not in placed_data:
@@ -1419,7 +1420,8 @@ def ready_object(path, rows, suffix="", aliases=None, nonmatching=False, data=()
                 obj.align(i, coff.ALIGN_1)
             obj.rename(i, placed[i])
         elif section["name"] in coff.UNPLACED:
-            obj.rename(i, coff.UNUSED)
+            if not (nonmatching and section["name"] == ".rdata" and i in used_sections):
+                obj.rename(i, coff.UNUSED)
     ready = path[:-4] + suffix + ".ready.obj"
     obj.save(ready)
     return ready
