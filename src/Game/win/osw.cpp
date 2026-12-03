@@ -871,11 +871,6 @@ static void Resolutions(HWND wnd)
 
             if (aspect != 0.75f && aspect != 0.8f)
             {
-                if (aspect != 0.6f && aspect != 0.625f)
-                {
-                    continue;
-                }
-
                 rwsprintf(text, "%lu x %lu x %lu %s", vm.width, vm.height, vm.depth, "(WIDESCREEN)");
             }
             else
@@ -943,7 +938,6 @@ extern "C" char **GetVideoModeStringArray_()
             aspect = (float)vm.height / vm.width;
 
             if (vm.width >= 640 && vm.height >= 480 &&
-                (aspect == 0.8f || aspect == 0.75f || aspect == 0.6f || aspect == 0.625f) &&
                 ((vm.width == 640 && vm.height == 480) ||
                  dwTotalVideoMemory - vm.depth * vm.width * vm.height / 8 > 0x2d00000))
             {
@@ -1728,14 +1722,7 @@ HRESULT DInput_InitMouseDevice(bool exclusive)
     HRESULT hr;
     DWORD flags;
 
-    if (exclusive)
-    {
-        flags = DISCL_FOREGROUND | DISCL_EXCLUSIVE;
-    }
-    else
-    {
-        flags = DISCL_FOREGROUND | DISCL_NONEXCLUSIVE;
-    }
+    flags = DISCL_FOREGROUND | DISCL_NONEXCLUSIVE;
 
     hr = PSDINPUT->CreateDevice(GUID_SysMouse, (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(m_field1c), NULL);
 
@@ -1993,30 +1980,44 @@ HRESULT DInput8_GetMouseState(DIMOUSESTATE2 *state)
 {
     HRESULT hr;
 
-    if (!PSMOUSE)
-    {
-        return 1;
-    }
-
     ZeroMemory(state, 20);
 
-    hr = PSMOUSE->GetDeviceState(20, state);
-
-    if (FAILED(hr))
+    if (PSMOUSE)
     {
-        hr = PSMOUSE->Acquire();
-
-        while (hr == DIERR_INPUTLOST)
+        hr = PSMOUSE->GetDeviceState(20, state);
+        if (FAILED(hr))
         {
-            hr = PSMOUSE->Acquire();
+            PSMOUSE->Acquire();
+            ZeroMemory(state, 20);
+            hr = PSMOUSE->GetDeviceState(20, state);
         }
-
-        ZeroMemory(state, 20);
-
-        return PSMOUSE->GetDeviceState(20, state);
+        if (SUCCEEDED(hr))
+            return S_OK;
     }
 
-    return S_OK;
+    // Fallback to Win32 mouse polling if DirectInput fails on modern Windows
+    HWND hwnd = (HWND)PSGLOBAL(m_field0);
+    if (hwnd && GetForegroundWindow() == hwnd)
+    {
+        RECT rc;
+        POINT pt;
+        if (GetClientRect(hwnd, &rc) && GetCursorPos(&pt))
+        {
+            POINT center = {(rc.right - rc.left) / 2, (rc.bottom - rc.top) / 2};
+            POINT screenCenter = center;
+            ClientToScreen(hwnd, &screenCenter);
+            state->lX = pt.x - screenCenter.x;
+            state->lY = pt.y - screenCenter.y;
+            if (state->lX != 0 || state->lY != 0)
+                SetCursorPos(screenCenter.x, screenCenter.y);
+        }
+        state->rgbButtons[0] = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) ? 0x80 : 0;
+        state->rgbButtons[1] = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) ? 0x80 : 0;
+        state->rgbButtons[2] = (GetAsyncKeyState(VK_MBUTTON) & 0x8000) ? 0x80 : 0;
+        return S_OK;
+    }
+
+    return 1;
 }
 
 void DIReleaseMouse()

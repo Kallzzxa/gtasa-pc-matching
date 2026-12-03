@@ -985,6 +985,22 @@ _rwD3D9RenderStateTextureAddressV(RwTextureAddressMode addressMode)
 RwBool
 _rwD3D9RenderStateTextureFilter(RwTextureFilterMode filterMode)
 {
+    if (filterMode >= rwFILTERLINEAR && _RwD3D9DeviceCaps.MaxAnisotropy > 1 &&
+        (_RwD3D9DeviceCaps.TextureFilterCaps & D3DPTFILTERCAPS_MINFANISOTROPIC))
+    {
+        RwUInt32 aniso = _RwD3D9DeviceCaps.MaxAnisotropy > 16 ? 16 : _RwD3D9DeviceCaps.MaxAnisotropy;
+        if (_RwD3D9StateCache.stage[0].maxAnisotropy != (RwInt32)aniso)
+        {
+            _RwD3D9StateCache.stage[0].maxAnisotropy = (RwInt32)aniso;
+            SAMPLERSTATESET(0, D3DSAMP_MAXANISOTROPY, aniso);
+        }
+        _RwD3D9StateCache.stage[0].filterMode = filterMode;
+        SAMPLERSTATESET(0, D3DSAMP_MINFILTER, D3DTEXF_ANISOTROPIC);
+        SAMPLERSTATESET(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+        RwD3D9SetSamplerState(0, D3DSAMP_MIPFILTER, _RwD3D9FilterModeConvTable[filterMode].mip);
+        return TRUE;
+    }
+
     if (_RwD3D9StateCache.stage[0].maxAnisotropy > 1)
     {
         _RwD3D9StateCache.stage[0].maxAnisotropy = 1;

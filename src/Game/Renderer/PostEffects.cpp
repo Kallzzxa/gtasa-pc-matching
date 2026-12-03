@@ -585,24 +585,25 @@ __forceinline static void ModernPostFX(RwRaster *pFrontBuffer, RwIm2DVertex *pVe
         const char *szModernPostHLSL =
             "sampler2D sScreen : register(s0);\n"
             "float4 gInvScreen : register(c0);\n"
+            "float4 gUVScale : register(c1);\n"
             "float4 main(float2 uv : TEXCOORD0) : COLOR0\n"
             "{\n"
             "    float3 col = tex2D(sScreen, uv).rgb;\n"
-            "    float2 texel = gInvScreen.xy * 1.5;\n"
+            "    float2 texel = gInvScreen.xy * 1.75;\n"
             "    float3 blur = (\n"
             "        tex2D(sScreen, uv + float2( texel.x,  texel.y)).rgb +\n"
             "        tex2D(sScreen, uv + float2(-texel.x,  texel.y)).rgb +\n"
             "        tex2D(sScreen, uv + float2( texel.x, -texel.y)).rgb +\n"
             "        tex2D(sScreen, uv + float2(-texel.x, -texel.y)).rgb\n"
             "    ) * 0.25;\n"
-            "    float3 bloom = max(blur - 0.62, 0.0) * 0.45;\n"
-            "    col = col + (col - blur) * 0.14 + bloom;\n"
-            "    float3 x = col * 1.08;\n"
+            "    float3 bloom = max(blur - 0.52, 0.0) * 0.58;\n"
+            "    col = col + (col - blur) * 0.22 + bloom;\n"
+            "    float3 x = col * 1.15;\n"
             "    col = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);\n"
             "    float luma = dot(col, float3(0.299, 0.587, 0.114));\n"
-            "    col = lerp(float3(luma, luma, luma), col, 1.12);\n"
-            "    float2 d = uv - 0.5;\n"
-            "    col *= saturate(1.0 - dot(d, d) * 0.22);\n"
+            "    col = lerp(float3(luma, luma, luma), col, 1.18);\n"
+            "    float2 d = (uv * gUVScale.xy) - 0.5;\n"
+            "    col *= saturate(1.0 - dot(d, d) * 0.26);\n"
             "    return float4(saturate(col), 1.0);\n"
             "}\n";
         LPD3DXBUFFER pCode = NULL;
@@ -625,6 +626,9 @@ __forceinline static void ModernPostFX(RwRaster *pFrontBuffer, RwIm2DVertex *pVe
 
         float invScreen[4] = {1.0f / (float)RsGlobal.screenWidth, 1.0f / (float)RsGlobal.screenHeight, 0.0f, 0.0f};
         RwD3D9SetPixelShaderConstant(0, invScreen, 1);
+        float uvScale[4] = {(float)RwRasterGetWidth(pFrontBuffer) / (float)RsGlobal.screenWidth,
+                            (float)RwRasterGetHeight(pFrontBuffer) / (float)RsGlobal.screenHeight, 0.0f, 0.0f};
+        RwD3D9SetPixelShaderConstant(1, uvScale, 1);
 
         RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
         RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);

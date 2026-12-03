@@ -426,11 +426,14 @@ void CClouds::RenderSkyPolys()
     TempBufferIndicesStored = 0;
     TempBufferVerticesStored = 0;
 
+    UInt8 topR = (UInt8)(CTimeCycle::GetSkyTopRed() * 0.58f);
+    UInt8 topG = (UInt8)(CTimeCycle::GetSkyTopGreen() * 0.68f);
+    UInt8 topB = (UInt8)(CTimeCycle::GetSkyTopBlue() * 0.92f);
+
     SetUpOneSkyPoly(Center + (Forward - Right * 1.4f + CVector(0.0f, 0.0f, 0.5f)) * 30.0f,
                     Center + (Right * 1.4f + Forward + CVector(0.0f, 0.0f, 0.5f)) * 30.0f, Center + (Forward - Right * 1.4f) * 30.0f,
-                    Center + (Right * 1.4f + Forward) * 30.0f, CTimeCycle::GetSkyTopRed(), CTimeCycle::GetSkyTopGreen(),
-                    CTimeCycle::GetSkyTopBlue(), CTimeCycle::GetFogRed(), CTimeCycle::GetFogGreen(),
-                    CTimeCycle::GetFogBlue());
+                    Center + (Right * 1.4f + Forward) * 30.0f, topR, topG, topB,
+                    CTimeCycle::GetFogRed(), CTimeCycle::GetFogGreen(), CTimeCycle::GetFogBlue());
 
     SetUpOneSkyPoly(Center + (Forward - Right * 1.4f) * 30.0f, Center + (Right * 1.4f + Forward) * 30.0f,
                     Center + (Forward - Right * 1.4f - CVector(0.0f, 0.0f, 0.1f)) * 30.0f,
@@ -448,9 +451,8 @@ void CClouds::RenderSkyPolys()
     SetUpOneSkyPoly(Center + (Forward - Right * 1.4f + CVector(0.0f, 0.0f, 0.5f)) * 30.0f,
                     Center + (Right * 1.4f + Forward + CVector(0.0f, 0.0f, 0.5f)) * 30.0f,
                     Center + (-Forward - Right * 1.4f + CVector(0.0f, 0.0f, 0.5f)) * 30.0f,
-                    Center + (-Forward + Right * 1.4f + CVector(0.0f, 0.0f, 0.5f)) * 30.0f, CTimeCycle::GetSkyTopRed(),
-                    CTimeCycle::GetSkyTopGreen(), CTimeCycle::GetSkyTopBlue(), CTimeCycle::GetSkyTopRed(),
-                    CTimeCycle::GetSkyTopGreen(), CTimeCycle::GetSkyTopBlue());
+                    Center + (-Forward + Right * 1.4f + CVector(0.0f, 0.0f, 0.5f)) * 30.0f, topR, topG, topB,
+                    topR, topG, topB);
 
     SetUpOneSkyPoly(Center + (Forward - Right * 1.4f - CVector(0.0f, 0.0f, 0.3f)) * 30.0f,
                     Center + (Right * 1.4f + Forward - CVector(0.0f, 0.0f, 0.3f)) * 30.0f,
