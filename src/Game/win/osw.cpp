@@ -1259,9 +1259,6 @@ RwBool psSelectDevice()
     {
         bMultipleMonitors = TRUE;
 
-        if (!multiMonitor && !DialogBoxParamA(hInstance, MAKEINTRESOURCE(104), hWnd, DialogFunc, 0))
-            return FALSE;
-
         if (!RwEngineSetSubSystem(uiAdapter))
             return FALSE;
 
@@ -3327,7 +3324,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
     ControlsManager.MakeControllerActionsBlank();
     ControlsManager.InitDefaultControlConfiguration();
 
-    if (SUCCEEDED(unused_DiCreate8()))
+    if (cmdLine && strstr(cmdLine, "-gamepad") && SUCCEEDED(unused_DiCreate8()))
     {
         DInput_InitMouseDevice(false);
         diPadInit();
