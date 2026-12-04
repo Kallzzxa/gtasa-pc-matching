@@ -3314,10 +3314,11 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
     ControlsManager.MakeControllerActionsBlank();
     ControlsManager.InitDefaultControlConfiguration();
 
-    if (cmdLine && strstr(cmdLine, "-gamepad") && SUCCEEDED(unused_DiCreate8()))
+    if (SUCCEEDED(unused_DiCreate8()))
     {
         DInput_InitMouseDevice(false);
-        diPadInit();
+        if (cmdLine && strstr(cmdLine, "-gamepad"))
+            diPadInit();
     }
 
     ControlsManager.InitDefaultControlConfigMouse(MousePointerStateHelper.GetMouseSetUp(),
