@@ -3289,7 +3289,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
     bool8 firstRun = true;
     int i;
 
-    SystemParametersInfoA(0x2001, 0, 0, SPIF_SENDCHANGE);
+    SystemParametersInfoA(0x2001, 0, 0, 0);
 
     if (isAlreadyRunning())
     {
@@ -3375,20 +3375,21 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
         RsEventHandler(rsCAMERASIZE, &rect);
     }
 
-    SystemParametersInfoA(0x11, 0, 0, SPIF_SENDCHANGE);
-    SystemParametersInfoA(0x56, 0, 0, SPIF_SENDCHANGE);
-    SystemParametersInfoA(0x55, 0, 0, SPIF_SENDCHANGE);
+    SystemParametersInfoA(0x11, 0, 0, 0);
+    SystemParametersInfoA(0x56, 0, 0, 0);
+    SystemParametersInfoA(0x55, 0, 0, 0);
 
     savedStickyKeys.cbSize = sizeof(STICKYKEYS);
     stickyKeys.cbSize = sizeof(STICKYKEYS);
 
-    SystemParametersInfoA(SPI_GETSTICKYKEYS, sizeof(STICKYKEYS), &savedStickyKeys, SPIF_SENDCHANGE);
+    SystemParametersInfoA(SPI_GETSTICKYKEYS, sizeof(STICKYKEYS), &savedStickyKeys, 0);
 
     stickyKeys.dwFlags = 0x100;
 
-    SystemParametersInfoA(SPI_SETSTICKYKEYS, sizeof(STICKYKEYS), &stickyKeys, SPIF_SENDCHANGE);
+    SystemParametersInfoA(SPI_SETSTICKYKEYS, sizeof(STICKYKEYS), &stickyKeys, 0);
 
     ShowWindow((HWND)PSGLOBAL(m_field0), cmdShow);
+    SetForegroundWindow((HWND)PSGLOBAL(m_field0));
     UpdateWindow((HWND)PSGLOBAL(m_field0));
 
     CFileMgr::SetDirMyDocuments();
