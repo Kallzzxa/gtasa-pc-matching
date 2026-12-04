@@ -1907,7 +1907,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                 break;
             }
 
-            if (pVecDamagePos && fImpulse > 140.0f * (m_fMass / 1500.0f) &&
+            if (pVecDamagePos && fImpulse > 480.0f * (m_fMass / 1500.0f) && speedSqr > 0.08f &&
                 m_nModelIndex != MODEL_RCTIGER && m_nModelIndex != MODEL_RCBANDIT)
             {
                 CVector relPos = *pVecDamagePos - GetPosition();
