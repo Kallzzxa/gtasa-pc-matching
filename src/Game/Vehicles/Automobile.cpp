@@ -1906,6 +1906,53 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                                    pHandling->fCollisionDamageMultiplier);
                 break;
             }
+
+            if (pVecDamagePos && fImpulse > 140.0f * (m_fMass / 1500.0f) &&
+                m_nModelIndex != MODEL_RCTIGER && m_nModelIndex != MODEL_RCBANDIT)
+            {
+                CVector relPos = *pVecDamagePos - GetPosition();
+                float localX = DotProduct(relPos, GetMatrix().GetRight());
+                float localY = DotProduct(relPos, GetMatrix().GetForward());
+                eWheels wheelId;
+                int32 wheelNode;
+                if (localY >= 0.0f)
+                {
+                    if (localX < 0.0f)
+                    {
+                        wheelId = FRONT_LEFT_WHEEL;
+                        wheelNode = CAR_WHEEL_LF;
+                    }
+                    else
+                    {
+                        wheelId = FRONT_RIGHT_WHEEL;
+                        wheelNode = CAR_WHEEL_RF;
+                    }
+                }
+                else
+                {
+                    if (localX < 0.0f)
+                    {
+                        wheelId = REAR_LEFT_WHEEL;
+                        wheelNode = CAR_WHEEL_LR;
+                    }
+                    else
+                    {
+                        wheelId = REAR_RIGHT_WHEEL;
+                        wheelNode = CAR_WHEEL_RR;
+                    }
+                }
+
+                if (m_aCarNodes[wheelNode] && Damage.GetWheelStatus(wheelId) != DT_WHEEL_MISSING)
+                {
+                    Damage.SetWheelStatus(wheelId, DT_WHEEL_MISSING);
+                    SpawnFlyingComponent(wheelNode, CG_WHEEL);
+                    RpAtomic *pWheelAtomic = NULL;
+                    RwFrameForAllObjects(m_aCarNodes[wheelNode], GetCurrentAtomicObjectCB, &pWheelAtomic);
+                    if (pWheelAtomic)
+                        RpAtomicSetFlags(pWheelAtomic, 0);
+                    m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_TYRE_BURST, 0.0f);
+                }
+            }
         }
 
         fImpulse -= fDamageThreshhold;
