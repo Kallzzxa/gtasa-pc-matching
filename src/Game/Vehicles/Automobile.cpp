@@ -1907,7 +1907,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                 break;
             }
 
-            if (pVecDamagePos && fImpulse > 480.0f * (m_fMass / 1500.0f) && speedSqr > 0.08f &&
+            if (pVecDamagePos && fImpulse > 280.0f * (m_fMass / 1500.0f) &&
                 m_nModelIndex != MODEL_RCTIGER && m_nModelIndex != MODEL_RCBANDIT)
             {
                 CVector relPos = *pVecDamagePos - GetPosition();
@@ -1954,7 +1954,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                 }
             }
 
-            if (pVecDamagePos && pVecDamageNormal && fImpulse > 60.0f * (m_fMass / 1500.0f) &&
+            if (pVecDamagePos && pVecDamageNormal && fImpulse > 45.0f * (m_fMass / 1500.0f) &&
                 m_nModelIndex != MODEL_RCTIGER && m_nModelIndex != MODEL_RCBANDIT)
             {
                 CVector relPos = *pVecDamagePos - GetPosition();
@@ -1964,10 +1964,18 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                 CVector localDir(DotProduct(*pVecDamageNormal, GetMatrix().GetRight()),
                                  DotProduct(*pVecDamageNormal, GetMatrix().GetForward()),
                                  DotProduct(*pVecDamageNormal, GetMatrix().GetUp()));
-                float dentDepth = fImpulse / (m_fMass * 1.5f);
-                if (dentDepth > 0.30f)
-                    dentDepth = 0.30f;
-                const float radius = 1.35f;
+                // Ensure deformation always caves inward toward the vehicle center
+                CVector inward(-localHit.x, -localHit.y, -localHit.z * 0.25f);
+                inward.Normalise();
+                if (DotProduct(localDir, inward) < 0.0f)
+                    localDir = -localDir;
+                localDir = (localDir * 0.5f + inward * 0.5f);
+                localDir.Normalise();
+
+                float dentDepth = fImpulse / (m_fMass * 0.65f);
+                if (dentDepth > 0.55f)
+                    dentDepth = 0.55f;
+                const float radius = 1.65f;
                 const float radiusSq = radius * radius;
 
                 const int32 numCarNodes = (int32)(sizeof(m_aCarNodes) / sizeof(m_aCarNodes[0]));
@@ -2010,10 +2018,11 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                             {
                                 float dist = sqrtf(distSq);
                                 float w = 1.0f - (dist / radius);
-                                float push = dentDepth * w;
-                                verts[v].x += localDir.x * push;
-                                verts[v].y += localDir.y * push;
-                                verts[v].z += localDir.z * push;
+                                float push = dentDepth * w * (0.45f + 0.55f * w);
+                                float jitter = ((float)((CGeneral::GetRandomNumber() & 31) - 16)) * 0.004f * w;
+                                verts[v].x += localDir.x * push + jitter;
+                                verts[v].y += localDir.y * push + jitter;
+                                verts[v].z += localDir.z * push + push * 0.14f;
                             }
                         }
                         RpGeometryUnlock(pGeom);
