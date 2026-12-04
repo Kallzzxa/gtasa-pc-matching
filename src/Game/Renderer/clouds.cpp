@@ -1,4 +1,8 @@
 #include "clouds.h"
+#include "../../../deps/dx90bsdk/sdk/Include/d3dx9.h"
+
+static void *g_pSkyCloudPS = NULL;
+static bool g_bSkyCloudInitAttempted = false;
 #include <rpworld.h>
 #include <string.h>
 #include "Coronas.h"
@@ -105,6 +109,12 @@ void CClouds::Init()
 
 void CClouds::Shutdown()
 {
+    if (g_pSkyCloudPS)
+    {
+        RwD3D9DeletePixelShader(g_pSkyCloudPS);
+        g_pSkyCloudPS = NULL;
+    }
+    g_bSkyCloudInitAttempted = false;
     RwTextureDestroy(gpCloudTex[0]);
     gpCloudTex[0] = NULL;
     RwTextureDestroy(gpCloudTex[1]);
@@ -351,25 +361,31 @@ void CClouds::Render()
 void CClouds::SetUpOneSkyPoly(CVector Coors1, CVector Coors2, CVector Coors3, CVector Coors4, UInt8 R_1and2,
                               UInt8 G_1and2, UInt8 B_1and2, UInt8 R_3and4, UInt8 G_3and4, UInt8 B_3and4)
 {
+    CVector camPos = TheCamera.GetPosition();
+    CVector d1 = Coors1 - camPos;
+    CVector d2 = Coors2 - camPos;
+    CVector d3 = Coors3 - camPos;
+    CVector d4 = Coors4 - camPos;
+
     RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], R_1and2, G_1and2, B_1and2, 255);
     RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], Coors1.x, Coors1.y, Coors1.z);
-    RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], 0.0f);
-    RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], 0.0f);
+    RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], d1.x * 0.04f);
+    RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], d1.y * 0.04f);
 
     RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], R_1and2, G_1and2, B_1and2, 255);
     RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], Coors2.x, Coors2.y, Coors2.z);
-    RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], 0.0f);
-    RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], 0.0f);
+    RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], d2.x * 0.04f);
+    RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], d2.y * 0.04f);
 
     RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], R_3and4, G_3and4, B_3and4, 255);
     RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], Coors3.x, Coors3.y, Coors3.z);
-    RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], 0.0f);
-    RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], 0.0f);
+    RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], d3.x * 0.04f);
+    RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], d3.y * 0.04f);
 
     RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], R_3and4, G_3and4, B_3and4, 255);
     RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], Coors4.x, Coors4.y, Coors4.z);
-    RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], 0.0f);
-    RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], 0.0f);
+    RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], d4.x * 0.04f);
+    RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], d4.y * 0.04f);
 
     TempBufferRenderIndexList[TempBufferIndicesStored + 0] = TempBufferVerticesStored + 0;
     TempBufferRenderIndexList[TempBufferIndicesStored + 1] = TempBufferVerticesStored + 2;
@@ -461,7 +477,56 @@ void CClouds::RenderSkyPolys()
                     InterpolatedGreyColour.green, InterpolatedGreyColour.blue, InterpolatedGreyColour.red,
                     InterpolatedGreyColour.green, InterpolatedGreyColour.blue);
 
+    if (!g_bSkyCloudInitAttempted)
+    {
+        g_bSkyCloudInitAttempted = true;
+        const char *szSkyCloudHLSL =
+            "float4 gSkyTime : register(c0);\n"
+            "float hash2(float2 p)\n"
+            "{\n"
+            "    return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);\n"
+            "}\n"
+            "float noise2(float2 p)\n"
+            "{\n"
+            "    float2 i = floor(p);\n"
+            "    float2 f = frac(p);\n"
+            "    f = f * f * (3.0 - 2.0 * f);\n"
+            "    float a = hash2(i);\n"
+            "    float b = hash2(i + float2(1.0, 0.0));\n"
+            "    float c = hash2(i + float2(0.0, 1.0));\n"
+            "    float d = hash2(i + float2(1.0, 1.0));\n"
+            "    return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);\n"
+            "}\n"
+            "float4 main(float4 diff : COLOR0, float2 uv : TEXCOORD0) : COLOR0\n"
+            "{\n"
+            "    float2 p = uv * 2.2 + float2(gSkyTime.x * 0.025, gSkyTime.x * 0.012);\n"
+            "    float n = noise2(p) * 0.55 + noise2(p * 2.1 + 3.7) * 0.30 + noise2(p * 4.3 + 7.1) * 0.15;\n"
+            "    float cloud = smoothstep(0.42, 0.80, n);\n"
+            "    float3 cloudCol = lerp(float3(0.84, 0.86, 0.90), float3(0.96, 0.95, 0.92), n);\n"
+            "    float3 sky = lerp(diff.rgb, cloudCol, cloud * 0.62);\n"
+            "    return float4(sky, 1.0);\n"
+            "}\n";
+        LPD3DXBUFFER pCode = NULL;
+        if (SUCCEEDED(D3DXCompileShader(szSkyCloudHLSL, (UINT)strlen(szSkyCloudHLSL), NULL, NULL, "main",
+                                        "ps_2_0", 0, &pCode, NULL, NULL)) &&
+            pCode)
+        {
+            RwD3D9CreatePixelShader((const RwUInt32 *)pCode->GetBufferPointer(), &g_pSkyCloudPS);
+            pCode->Release();
+        }
+    }
+
+    if (g_pSkyCloudPS)
+    {
+        float skyTime[4] = {CTimer::GetTimeInMilliseconds() * 0.001f, 0.0f, 0.0f, 0.0f};
+        RwD3D9SetPixelShaderConstant(0, skyTime, 1);
+        RwD3D9SetPixelShader(g_pSkyCloudPS);
+    }
+
     CBrightLights::RenderOutGeometryBuffer();
+
+    if (g_pSkyCloudPS)
+        RwD3D9SetPixelShader(NULL);
 }
 
 // Android's, but this build's clouds are the time cycle's colour unscaled, the alpha unscaled, 28 of them and not 16,

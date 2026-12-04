@@ -1991,17 +1991,22 @@ HRESULT DInput8_GetMouseState(DIMOUSESTATE2 *state)
             ZeroMemory(state, 20);
             hr = PSMOUSE->GetDeviceState(20, state);
         }
-        if (SUCCEEDED(hr))
+        if (SUCCEEDED(hr) && (state->lX != 0 || state->lY != 0 || state->rgbButtons[0] || state->rgbButtons[1]))
             return S_OK;
     }
 
-    // Fallback to Win32 mouse polling if DirectInput fails on modern Windows
+    // Fallback to Win32 mouse polling if DirectInput fails or returns zeros on Windows 10/11
     HWND hwnd = (HWND)PSGLOBAL(m_field0);
-    if (hwnd && GetForegroundWindow() == hwnd)
+    HWND fg = GetForegroundWindow();
+    if (hwnd && (fg == hwnd || GetParent(fg) == hwnd || GetActiveWindow() == hwnd))
     {
+        CURSORINFO ci;
+        ci.cbSize = sizeof(ci);
+        bool cursorHidden = (GetCursorInfo(&ci) && !(ci.flags & CURSOR_SHOWING));
+
         RECT rc;
         POINT pt;
-        if (GetClientRect(hwnd, &rc) && GetCursorPos(&pt))
+        if (cursorHidden && GetClientRect(hwnd, &rc) && GetCursorPos(&pt))
         {
             POINT center = {(rc.right - rc.left) / 2, (rc.bottom - rc.top) / 2};
             POINT screenCenter = center;
