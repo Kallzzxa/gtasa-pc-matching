@@ -1255,19 +1255,9 @@ RwBool psSelectDevice()
 #endif
     }
 
-    if (monitorCount > 1)
+    bMultipleMonitors = (monitorCount > 1) ? TRUE : FALSE;
+
     {
-        bMultipleMonitors = TRUE;
-
-        if (!RwEngineSetSubSystem(uiAdapter))
-            return FALSE;
-
-        RwEngineGetVideoModeInfo(&vm, GcurSelVM);
-    }
-    else
-    {
-        bMultipleMonitors = FALSE;
-
         if (!RwEngineSetSubSystem(uiAdapter))
             return FALSE;
 
