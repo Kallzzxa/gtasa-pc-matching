@@ -1970,7 +1970,8 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                 const float radius = 1.35f;
                 const float radiusSq = radius * radius;
 
-                for (int32 nodeIdx = 0; nodeIdx < CAR_NUM_NODES; nodeIdx++)
+                const int32 numCarNodes = (int32)(sizeof(m_aCarNodes) / sizeof(m_aCarNodes[0]));
+                for (int32 nodeIdx = 0; nodeIdx < numCarNodes; nodeIdx++)
                 {
                     if (nodeIdx == CAR_WHEEL_LF || nodeIdx == CAR_WHEEL_RF || nodeIdx == CAR_WHEEL_LR ||
                         nodeIdx == CAR_WHEEL_RR || nodeIdx == CAR_WHEEL_LM || nodeIdx == CAR_WHEEL_RM ||
