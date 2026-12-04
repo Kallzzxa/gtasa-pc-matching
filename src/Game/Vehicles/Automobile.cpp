@@ -1953,6 +1953,72 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                     m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_TYRE_BURST, 0.0f);
                 }
             }
+
+            if (pVecDamagePos && pVecDamageNormal && fImpulse > 60.0f * (m_fMass / 1500.0f) &&
+                m_nModelIndex != MODEL_RCTIGER && m_nModelIndex != MODEL_RCBANDIT)
+            {
+                CVector relPos = *pVecDamagePos - GetPosition();
+                CVector localHit(DotProduct(relPos, GetMatrix().GetRight()),
+                                 DotProduct(relPos, GetMatrix().GetForward()),
+                                 DotProduct(relPos, GetMatrix().GetUp()));
+                CVector localDir(DotProduct(*pVecDamageNormal, GetMatrix().GetRight()),
+                                 DotProduct(*pVecDamageNormal, GetMatrix().GetForward()),
+                                 DotProduct(*pVecDamageNormal, GetMatrix().GetUp()));
+                float dentDepth = fImpulse / (m_fMass * 1.5f);
+                if (dentDepth > 0.30f)
+                    dentDepth = 0.30f;
+                const float radius = 1.35f;
+                const float radiusSq = radius * radius;
+
+                for (int32 nodeIdx = 0; nodeIdx < CAR_NUM_NODES; nodeIdx++)
+                {
+                    if (nodeIdx == CAR_WHEEL_LF || nodeIdx == CAR_WHEEL_RF || nodeIdx == CAR_WHEEL_LR ||
+                        nodeIdx == CAR_WHEEL_RR || nodeIdx == CAR_WHEEL_LM || nodeIdx == CAR_WHEEL_RM ||
+                        nodeIdx == CAR_WINDSCREEN)
+                        continue;
+                    RwFrame *pNode = m_aCarNodes[nodeIdx];
+                    if (!pNode)
+                        continue;
+                    RpAtomic *pNodeAtomic = NULL;
+                    RwFrameForAllObjects(pNode, GetCurrentAtomicObjectCB, &pNodeAtomic);
+                    if (!pNodeAtomic || !(RpAtomicGetFlags(pNodeAtomic) & rpATOMICRENDER))
+                        continue;
+                    RpGeometry *pGeom = RpAtomicGetGeometry(pNodeAtomic);
+                    if (!pGeom)
+                        continue;
+                    RpMorphTarget *pMorph = RpGeometryGetMorphTarget(pGeom, 0);
+                    if (!pMorph)
+                        continue;
+                    RwInt32 numVerts = RpGeometryGetNumVertices(pGeom);
+                    RwV3d *verts = RpMorphTargetGetVertices(pMorph);
+                    if (!verts || numVerts <= 0)
+                        continue;
+
+                    RwV3d *nodePos = RwMatrixGetPos(RwFrameGetMatrix(pNode));
+                    CVector hitInNode(localHit.x - nodePos->x, localHit.y - nodePos->y, localHit.z - nodePos->z);
+
+                    if (RpGeometryLock(pGeom, rpGEOMETRYLOCKVERTICES))
+                    {
+                        for (RwInt32 v = 0; v < numVerts; v++)
+                        {
+                            float dx = verts[v].x - hitInNode.x;
+                            float dy = verts[v].y - hitInNode.y;
+                            float dz = verts[v].z - hitInNode.z;
+                            float distSq = dx * dx + dy * dy + dz * dz;
+                            if (distSq < radiusSq)
+                            {
+                                float dist = sqrtf(distSq);
+                                float w = 1.0f - (dist / radius);
+                                float push = dentDepth * w;
+                                verts[v].x += localDir.x * push;
+                                verts[v].y += localDir.y * push;
+                                verts[v].z += localDir.z * push;
+                            }
+                        }
+                        RpGeometryUnlock(pGeom);
+                    }
+                }
+            }
         }
 
         fImpulse -= fDamageThreshhold;
