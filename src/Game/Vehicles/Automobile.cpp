@@ -1979,7 +1979,12 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                 const float radius = 1.65f;
                 const float radiusSq = radius * radius;
 
-                static const int32 deformNodes[] = {CAR_CHASSIS, CAR_BONNET, CAR_BOOT, CAR_BUMPFRONT, CAR_BUMPREAR};
+                int32 deformNodes[5];
+                deformNodes[0] = CAR_CHASSIS;
+                deformNodes[1] = CAR_BONNET;
+                deformNodes[2] = CAR_BOOT;
+                deformNodes[3] = CAR_BUMPFRONT;
+                deformNodes[4] = CAR_BUMPREAR;
                 for (int32 ni = 0; ni < 5; ni++)
                 {
                     int32 nodeIdx = deformNodes[ni];
