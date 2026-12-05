@@ -1954,7 +1954,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                 }
             }
 
-            if (pVecDamagePos && pVecDamageNormal && fImpulse > 90.0f * (m_fMass / 1500.0f) &&
+            if (pVecDamagePos && pVecDamageNormal && fImpulse > 115.0f * (m_fMass / 1500.0f) &&
                 (this == FindPlayerVehicle() || pDamageEntity == FindPlayerVehicle()) &&
                 m_nModelIndex != MODEL_RCTIGER && m_nModelIndex != MODEL_RCBANDIT)
             {
@@ -1976,59 +1976,68 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                 float dentDepth = fImpulse / (m_fMass * 0.65f);
                 if (dentDepth > 0.55f)
                     dentDepth = 0.55f;
-                const float radius = 1.65f;
+                const float radius = 1.85f;
                 const float radiusSq = radius * radius;
 
-                int32 deformNodes[5];
+                int32 deformNodes[9];
                 deformNodes[0] = CAR_CHASSIS;
                 deformNodes[1] = CAR_BONNET;
                 deformNodes[2] = CAR_BOOT;
                 deformNodes[3] = CAR_BUMPFRONT;
                 deformNodes[4] = CAR_BUMPREAR;
-                for (int32 ni = 0; ni < 5; ni++)
+                deformNodes[5] = CAR_WING_LF;
+                deformNodes[6] = CAR_WING_RF;
+                deformNodes[7] = CAR_DOOR_LF;
+                deformNodes[8] = CAR_DOOR_RF;
+                for (int32 ni = 0; ni < 9; ni++)
                 {
                     int32 nodeIdx = deformNodes[ni];
                     RwFrame *pNode = m_aCarNodes[nodeIdx];
                     if (!pNode)
                         continue;
-                    RpAtomic *pNodeAtomic = NULL;
-                    RwFrameForAllObjects(pNode, GetCurrentAtomicObjectCB, &pNodeAtomic);
-                    if (!pNodeAtomic || !(RpAtomicGetFlags(pNodeAtomic) & rpATOMICRENDER))
-                        continue;
-                    RpGeometry *pGeom = RpAtomicGetGeometry(pNodeAtomic);
-                    if (!pGeom)
-                        continue;
-                    RpMorphTarget *pMorph = RpGeometryGetMorphTarget(pGeom, 0);
-                    if (!pMorph)
-                        continue;
-                    RwInt32 numVerts = RpGeometryGetNumVertices(pGeom);
-                    RwV3d *verts = RpMorphTargetGetVertices(pMorph);
-                    if (!verts || numVerts <= 0)
-                        continue;
-
                     RwV3d *nodePos = RwMatrixGetPos(RwFrameGetMatrix(pNode));
                     CVector hitInNode(localHit.x - nodePos->x, localHit.y - nodePos->y, localHit.z - nodePos->z);
 
-                    if (RpGeometryLock(pGeom, rpGEOMETRYLOCKVERTICES))
+                    RwLLLink *end = rwLinkListGetTerminator(&pNode->objectList);
+                    for (RwLLLink *cur = rwLinkListGetFirstLLLink(&pNode->objectList); cur != end;
+                         cur = rwLLLinkGetNext(cur))
                     {
-                        for (RwInt32 v = 0; v < numVerts; v++)
+                        RpAtomic *pNodeAtomic = (RpAtomic *)rwLLLinkGetData(cur, RwObjectHasFrame, lFrame);
+                        if (!pNodeAtomic || RwObjectGetType((RwObject *)pNodeAtomic) != rpATOMIC ||
+                            !(RpAtomicGetFlags(pNodeAtomic) & rpATOMICRENDER))
+                            continue;
+                        RpGeometry *pGeom = RpAtomicGetGeometry(pNodeAtomic);
+                        if (!pGeom || (RpGeometryGetFlags(pGeom) & rpGEOMETRYNATIVE))
+                            continue;
+                        RpMorphTarget *pMorph = RpGeometryGetMorphTarget(pGeom, 0);
+                        if (!pMorph)
+                            continue;
+                        RwInt32 numVerts = RpGeometryGetNumVertices(pGeom);
+                        RwV3d *verts = RpMorphTargetGetVertices(pMorph);
+                        if (!verts || numVerts <= 0)
+                            continue;
+
+                        if (RpGeometryLock(pGeom, rpGEOMETRYLOCKVERTICES))
                         {
-                            float dx = verts[v].x - hitInNode.x;
-                            float dy = verts[v].y - hitInNode.y;
-                            float dz = verts[v].z - hitInNode.z;
-                            float distSq = dx * dx + dy * dy + dz * dz;
-                            if (distSq < radiusSq)
+                            for (RwInt32 v = 0; v < numVerts; v++)
                             {
-                                float dist = sqrtf(distSq);
-                                float w = 1.0f - (dist / radius);
-                                float push = dentDepth * w * (0.45f + 0.55f * w);
-                                float jitter = ((float)((CGeneral::GetRandomNumber() & 31) - 16)) * 0.004f * w;
-                                verts[v].x += localDir.x * push + jitter;
-                                verts[v].y += localDir.y * push + jitter;
-                                verts[v].z += localDir.z * push + push * 0.14f;
+                                float dx = verts[v].x - hitInNode.x;
+                                float dy = verts[v].y - hitInNode.y;
+                                float dz = verts[v].z - hitInNode.z;
+                                float distSq = dx * dx + dy * dy + dz * dz;
+                                if (distSq < radiusSq)
+                                {
+                                    float dist = sqrtf(distSq);
+                                    float w = 1.0f - (dist / radius);
+                                    float push = dentDepth * w * (0.45f + 0.55f * w);
+                                    float jitter = ((float)((CGeneral::GetRandomNumber() & 31) - 16)) * 0.004f * w;
+                                    verts[v].x += localDir.x * push + jitter;
+                                    verts[v].y += localDir.y * push + jitter;
+                                    verts[v].z += localDir.z * push + push * 0.14f;
+                                }
                             }
+                            RpGeometryUnlock(pGeom);
                         }
-                        RpGeometryUnlock(pGeom);
                     }
                 }
             }
