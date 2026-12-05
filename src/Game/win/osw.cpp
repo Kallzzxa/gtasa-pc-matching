@@ -3276,7 +3276,6 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
     bool8 firstRun = true;
     int i;
 
-    SetProcessAffinityMask(GetCurrentProcess(), 1);
     SystemParametersInfoA(0x2001, 0, 0, 0);
 
     if (isAlreadyRunning())

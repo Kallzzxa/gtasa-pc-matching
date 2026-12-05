@@ -621,12 +621,6 @@ __forceinline static void ModernPostFX(RwRaster *pFrontBuffer, RwIm2DVertex *pVe
 
     if (g_pModernPostPS && pFrontBuffer)
     {
-        RwCameraEndUpdate(Scene.camera);
-        RwRasterPushContext(pFrontBuffer);
-        RwRasterRenderFast(RwCameraGetRaster(Scene.camera), 0, 0);
-        RwRasterPopContext();
-        RsCameraBeginUpdate(Scene.camera);
-
         float invScreen[4] = {1.0f / (float)RsGlobal.screenWidth, 1.0f / (float)RsGlobal.screenHeight, 0.0f, 0.0f};
         RwD3D9SetPixelShaderConstant(0, invScreen, 1);
         float uvScale[4] = {(float)RwRasterGetWidth(pFrontBuffer) / (float)RsGlobal.screenWidth,
