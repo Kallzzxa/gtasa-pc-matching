@@ -1954,7 +1954,8 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                 }
             }
 
-            if (pVecDamagePos && pVecDamageNormal && fImpulse > 45.0f * (m_fMass / 1500.0f) &&
+            if (pVecDamagePos && pVecDamageNormal && fImpulse > 90.0f * (m_fMass / 1500.0f) &&
+                (this == FindPlayerVehicle() || pDamageEntity == FindPlayerVehicle()) &&
                 m_nModelIndex != MODEL_RCTIGER && m_nModelIndex != MODEL_RCBANDIT)
             {
                 CVector relPos = *pVecDamagePos - GetPosition();
@@ -1978,13 +1979,10 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                 const float radius = 1.65f;
                 const float radiusSq = radius * radius;
 
-                const int32 numCarNodes = (int32)(sizeof(m_aCarNodes) / sizeof(m_aCarNodes[0]));
-                for (int32 nodeIdx = 0; nodeIdx < numCarNodes; nodeIdx++)
+                static const int32 deformNodes[] = {CAR_CHASSIS, CAR_BONNET, CAR_BOOT, CAR_BUMPFRONT, CAR_BUMPREAR};
+                for (int32 ni = 0; ni < 5; ni++)
                 {
-                    if (nodeIdx == CAR_WHEEL_LF || nodeIdx == CAR_WHEEL_RF || nodeIdx == CAR_WHEEL_LR ||
-                        nodeIdx == CAR_WHEEL_RR || nodeIdx == CAR_WHEEL_LM || nodeIdx == CAR_WHEEL_RM ||
-                        nodeIdx == CAR_WINDSCREEN)
-                        continue;
+                    int32 nodeIdx = deformNodes[ni];
                     RwFrame *pNode = m_aCarNodes[nodeIdx];
                     if (!pNode)
                         continue;
