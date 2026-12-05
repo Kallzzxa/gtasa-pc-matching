@@ -1954,8 +1954,10 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                 }
             }
 
-            if (pVecDamagePos && pVecDamageNormal && fImpulse > 115.0f * (m_fMass / 1500.0f) &&
-                (this == FindPlayerVehicle() || pDamageEntity == FindPlayerVehicle()) &&
+            CVehicle *pPlayerVeh = FindPlayerVehicle();
+            if (pPlayerVeh && pVecDamagePos && pVecDamageNormal &&
+                fImpulse > 115.0f * (m_fMass / 1500.0f) &&
+                (this == pPlayerVeh || pDamageEntity == pPlayerVeh) &&
                 m_nModelIndex != MODEL_RCTIGER && m_nModelIndex != MODEL_RCBANDIT)
             {
                 CVector relPos = *pVecDamagePos - GetPosition();
