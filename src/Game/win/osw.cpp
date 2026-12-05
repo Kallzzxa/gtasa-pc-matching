@@ -3580,10 +3580,11 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
                                           CReplay::Mode == REPLAY_MODE_PLAYBACK ||
                                           AudioEngine.IsBeatInfoPresent())
                                              ? (1000.0f / RsGlobal.maxFPS)
-                                             : (1000.0f / 60.0f);
+                                             : (1000.0f / 144.0f);
                         if (targetMs < ms)
                         {
                             RsEventHandler(rsIDLE, (void *)TRUE);
+                            Sleep(0);
                         }
                         else if (targetMs - ms > 2.0f)
                         {
