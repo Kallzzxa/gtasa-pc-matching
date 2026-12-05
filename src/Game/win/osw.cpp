@@ -3576,11 +3576,18 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
 
                     if (bRWInitialised)
                     {
-                        if ((!FrontEndMenuManager.m_PrefsFrameLimiter && CReplay::Mode != REPLAY_MODE_PLAYBACK &&
-                             !AudioEngine.IsBeatInfoPresent()) ||
-                            1000.0f / RsGlobal.maxFPS < ms)
+                        float targetMs = (FrontEndMenuManager.m_PrefsFrameLimiter ||
+                                          CReplay::Mode == REPLAY_MODE_PLAYBACK ||
+                                          AudioEngine.IsBeatInfoPresent())
+                                             ? (1000.0f / RsGlobal.maxFPS)
+                                             : (1000.0f / 60.0f);
+                        if (targetMs < ms)
                         {
                             RsEventHandler(rsIDLE, (void *)TRUE);
+                        }
+                        else if (targetMs - ms > 2.0f)
+                        {
+                            Sleep(1);
                         }
                     }
 
