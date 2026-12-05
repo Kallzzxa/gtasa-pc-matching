@@ -1630,6 +1630,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
 {
     float fPanelDamageMultiplier = 4.0f;
     bool bDamageDone = false;
+    bool bRealCollision = (fImpulse == 0.0f);
     float fAffectHealthMult = 0.333f;
     float fDamageThreshhold = 25.0f;
 
@@ -1907,7 +1908,8 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
                 break;
             }
 
-            if (pVecDamagePos && fImpulse > 280.0f * (m_fMass / 1500.0f) &&
+            if (bRealCollision && pVecDamagePos && fImpulse > 280.0f * (m_fMass / 1500.0f) &&
+                (!pDamageEntity || !pDamageEntity->GetIsTypePed()) &&
                 m_nModelIndex != MODEL_RCTIGER && m_nModelIndex != MODEL_RCBANDIT)
             {
                 CVector relPos = *pVecDamagePos - GetPosition();
@@ -1955,7 +1957,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
             }
 
             CVehicle *pPlayerVeh = FindPlayerVehicle();
-            if (pPlayerVeh && pVecDamagePos && pVecDamageNormal &&
+            if (bRealCollision && pPlayerVeh && pVecDamagePos && pVecDamageNormal &&
                 fImpulse > 115.0f * (m_fMass / 1500.0f) &&
                 (this == pPlayerVeh || pDamageEntity == pPlayerVeh) &&
                 m_nModelIndex != MODEL_RCTIGER && m_nModelIndex != MODEL_RCBANDIT)
