@@ -8,7 +8,7 @@
 #ifndef GTASA_LINUX_COMPAT_H
 #define GTASA_LINUX_COMPAT_H
 
-#if !defined(__i386__)
+#if !defined(__i386__) && !defined(__EMSCRIPTEN__)
 #error "The Linux port is 32-bit only for now (gcc/clang -m32): structure layouts and the save format assume it"
 #endif
 
@@ -37,7 +37,18 @@
 #define __int16 short
 #define __int8 char
 
-/* calling conventions: gcc and clang know them as attributes on i386 */
+/* calling conventions: gcc and clang know them as attributes on i386; wasm32 ignores them */
+#ifdef __EMSCRIPTEN__
+#ifndef __cdecl
+#define __cdecl
+#endif
+#ifndef __stdcall
+#define __stdcall
+#endif
+#ifndef __fastcall
+#define __fastcall
+#endif
+#else
 #ifndef __cdecl
 #define __cdecl __attribute__((cdecl))
 #endif
@@ -46,6 +57,7 @@
 #endif
 #ifndef __fastcall
 #define __fastcall __attribute__((fastcall))
+#endif
 #endif
 #define __forceinline inline __attribute__((always_inline))
 /* src/ only uses __declspec(align(n)) */

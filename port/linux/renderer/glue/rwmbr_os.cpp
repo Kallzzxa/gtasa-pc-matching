@@ -134,8 +134,10 @@ OSThreadHandle OS_ThreadLaunch(OSThreadFunction function, void *functionData, un
         delete thread;
         return NULL;
     }
+#ifndef __EMSCRIPTEN__
     if (threadName)
         pthread_setname_np(*thread, threadName);
+#endif
     return thread;
 }
 

@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GTA: San Andreas — WebAssembly Port</title>
+  <script src="coi-serviceworker.js"></script>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --border: #2a2f3a;
+      --accent: #f59e0b;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+      gap: 16px;
+    }
+    h1 { margin: 0; font-size: 1.4rem; letter-spacing: 0.02em; }
+    .card {
+      width: 100%;
+      max-width: 900px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    button {
+      background: var(--accent);
+      color: #111;
+      border: none;
+      border-radius: 6px;
+      padding: 10px 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #2a2f3a;
+      color: var(--text);
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    input[type="text"] {
+      flex: 1;
+      min-width: 240px;
+      background: #0f1115;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 12px;
+    }
+    label { font-size: 0.9rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+    progress { width: 100%; height: 10px; accent-color: var(--accent); }
+    #status { font-size: 0.9rem; color: var(--muted); }
+    #canvas-wrap {
+      width: 100%;
+      max-width: 960px;
+      aspect-ratio: 4 / 3;
+      background: #000;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas#canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      outline: none;
+    }
+    pre#log {
+      width: 100%;
+      max-width: 900px;
+      max-height: 220px;
+      overflow: auto;
+      background: #090a0d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 0.8rem;
+      line-height: 1.4;
+      color: #cbd5e1;
+      margin: 0;
+    }
+    .warn { color: #fbbf24; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <h1>GTA: San Andreas (PC Matching Decomp → WebAssembly)</h1>
+
+  <div class="card" id="launcher">
+    <div class="row">
+      <button id="btn-pick-dir">Pilih Folder GTA San Andreas (Manual)</button>
+      <input id="dir-fallback" type="file" webkitdirectory multiple style="display:none" />
+      <button id="btn-fullscreen" class="secondary" disabled>Fullscreen</button>
+    </div>
+
+    <label>
+      <input type="checkbox" id="skip-audio-bulk" checked />
+      Skip <code>audio/streams</code> &amp; <code>audio/SFX</code> (~3 GB, audio masih stub di port ini — loading jauh lebih cepat)
+    </label>
+
+    <details>
+      <summary style="cursor:pointer;color:var(--muted);font-size:0.9rem;">Opsi Lanjutan: Load Data dari Web URL (Self-Hosted)</summary>
+      <div class="row" style="margin-top:10px;">
+        <input id="data-url" type="text" placeholder="https://example.com/gtasa-data/ (harus ada manifest.json & CORS)" />
+        <button id="btn-load-url" class="secondary">Load dari URL</button>
+      </div>
+    </details>
+
+    <div id="iso-warning" class="warn" style="display:none;">
+      crossOriginIsolated = false. Pastikan buka lewat HTTPS / localhost agar SharedArrayBuffer (pthread) aktif.
+    </div>
+
+    <progress id="progress" value="0" max="100"></progress>
+    <div id="status">Menunggu runtime WebAssembly siap...</div>
+  </div>
+
+  <div id="canvas-wrap">
+    <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+  </div>
+
+  <pre id="log"></pre>
+
+  <script>
+    const logEl = document.getElementById('log');
+    const statusEl = document.getElementById('status');
+    const progressEl = document.getElementById('progress');
+    const btnPick = document.getElementById('btn-pick-dir');
+    const fallbackInput = document.getElementById('dir-fallback');
+    const btnFullscreen = document.getElementById('btn-fullscreen');
+    const skipAudioBulkEl = document.getElementById('skip-audio-bulk');
+    const btnLoadUrl = document.getElementById('btn-load-url');
+    const dataUrlInput = document.getElementById('data-url');
+
+    if (!window.crossOriginIsolated) {
+      document.getElementById('iso-warning').style.display = 'block';
+    }
+
+    function appendLog(line) {
+      logEl.textContent += line + '\n';
+      if (logEl.textContent.length > 40000) {
+        logEl.textContent = logEl.textContent.slice(-30000);
+      }
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function setStatus(text, pct) {
+      statusEl.textContent = text;
+      if (typeof pct === 'number') progressEl.value = pct;
+    }
+
+    function ensureDir(FS, dirPath) {
+      const parts = dirPath.split('/').filter(Boolean);
+      let cur = '';
+      for (const p of parts) {
+        cur += '/' + p;
+        try { FS.mkdir(cur); } catch (_) {}
+      }
+    }
+
+    function shouldSkipPath(relPath) {
+      if (!skipAudioBulkEl.checked) return false;
+      const lower = relPath.toLowerCase();
+      return lower.startsWith('audio/streams/') || lower.startsWith('audio/sfx/');
+    }
+
+    let runtimeReady = false;
+    let gameStarted = false;
+
+    var Module = {
+      canvas: document.getElementById('canvas'),
+      print: (txt) => appendLog(txt),
+      printErr: (txt) => appendLog('[err] ' + txt),
+      onRuntimeInitialized: () => {
+        runtimeReady = true;
+        setStatus('WASM siap. Silakan pilih folder GTA San Andreas PC Anda.', 0);
+        appendLog('WebAssembly runtime initialized.');
+        const params = new URLSearchParams(location.search);
+        const autoUrl = params.get('dataUrl');
+        if (autoUrl) {
+          dataUrlInput.value = autoUrl;
+          loadFromUrl(autoUrl);
+        }
+      }
+    };
+
+    async function startGame() {
+      if (gameStarted) return;
+      gameStarted = true;
+      btnPick.disabled = true;
+      btnLoadUrl.disabled = true;
+      btnFullscreen.disabled = false;
+
+      const FS = Module.FS;
+      ensureDir(FS, '/user');
+      try {
+        FS.mount(Module.IDBFS, {}, '/user');
+        await new Promise((resolve) => FS.syncfs(true, () => resolve()));
+      } catch (e) {
+        appendLog('IDBFS mount skipped: ' + e);
+      }
+
+      Module.ENV.GTASA_USER_DIR = '/user';
+      Module.ENV.GTASA_PORT_WINDOWED = '1';
+      Module.ENV.GTASA_PORT_TRACE = '1';
+
+      setStatus('Menjalankan GTA: San Andreas...', 100);
+      appendLog('Calling main(--data /gtasa)...');
+      Module.callMain(['--data', '/gtasa']);
+    }
+
+    async function mountFileList(items) {
+      if (!runtimeReady) {
+        alert('Runtime WebAssembly masih loading, tunggu sebentar.');
+        return;
+      }
+      const FS = Module.FS;
+      ensureDir(FS, '/gtasa');
+
+      const filtered = items.filter((it) => !shouldSkipPath(it.relPath));
+      if (!filtered.some((it) => it.relPath.toLowerCase() === 'data/gta.dat') ||
+          !filtered.some((it) => it.relPath.toLowerCase() === 'models/gta3.img')) {
+        setStatus('Folder tidak valid: pastikan ada data/gta.dat dan models/gta3.img', 0);
+        appendLog('Missing data/gta.dat or models/gta3.img in selected folder.');
+        return;
+      }
+
+      for (let i = 0; i < filtered.length; i++) {
+        const { relPath, getBuffer } = filtered[i];
+        const fullPath = '/gtasa/' + relPath;
+        const dir = fullPath.substring(0, fullPath.lastIndexOf('/'));
+        ensureDir(FS, dir);
+        if (i % 25 === 0 || i === filtered.length - 1) {
+          const pct = Math.round(((i + 1) / filtered.length) * 100);
+          setStatus(`Memuat file (${i + 1}/${filtered.length}): ${relPath}`, pct);
+        }
+        const buf = await getBuffer();
+        FS.writeFile(fullPath, new Uint8Array(buf));
+      }
+
+      await startGame();
+    }
+
+    async function collectFromDirectoryHandle(dirHandle, prefix = '') {
+      const list = [];
+      for await (const [name, handle] of dirHandle.entries()) {
+        const relPath = prefix ? `${prefix}/${name}` : name;
+        if (handle.kind === 'directory') {
+          if (shouldSkipPath(relPath + '/')) continue;
+          list.push(...await collectFromDirectoryHandle(handle, relPath));
+        } else {
+          list.push({
+            relPath,
+            getBuffer: async () => (await handle.getFile()).arrayBuffer()
+          });
+        }
+      }
+      return list;
+    }
+
+    btnPick.addEventListener('click', async () => {
+      if (window.showDirectoryPicker) {
+        try {
+          const dir = await window.showDirectoryPicker({ mode: 'read' });
+          setStatus('Memindai folder GTA SA...', 0);
+          const items = await collectFromDirectoryHandle(dir);
+          await mountFileList(items);
+        } catch (e) {
+          if (e.name !== 'AbortError') appendLog('Picker error: ' + e);
+        }
+      } else {
+        fallbackInput.click();
+      }
+    });
+
+    fallbackInput.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      const items = files.map((f) => {
+        const parts = f.webkitRelativePath.split('/');
+        parts.shift(); // drop root folder name
+        return {
+          relPath: parts.join('/'),
+          getBuffer: () => f.arrayBuffer()
+        };
+      });
+      await mountFileList(items);
+    });
+
+    async function loadFromUrl(baseUrl) {
+      const base = baseUrl.replace(/\/+$/, '');
+      setStatus('Mengambil manifest.json...', 0);
+      const res = await fetch(`${base}/manifest.json`);
+      if (!res.ok) throw new Error(`HTTP ${res.status} untuk manifest.json`);
+      const files = await res.json(); // array of relative paths, e.g. ["data/gta.dat", ...]
+      const items = files.map((relPath) => ({
+        relPath,
+        getBuffer: async () => {
+          const r = await fetch(`${base}/${relPath}`);
+          if (!r.ok) throw new Error(`HTTP ${r.status} untuk ${relPath}`);
+          return r.arrayBuffer();
+        }
+      }));
+      await mountFileList(items);
+    }
+
+    btnLoadUrl.addEventListener('click', () => {
+      const url = dataUrlInput.value.trim();
+      if (url) loadFromUrl(url).catch((e) => appendLog('URL load error: ' + e));
+    });
+
+    btnFullscreen.addEventListener('click', () => {
+      const c = document.getElementById('canvas');
+      if (c.requestFullscreen) c.requestFullscreen();
+    });
+  </script>
+  <script async src="gta_sa.js"></script>
+</body>
+</html>

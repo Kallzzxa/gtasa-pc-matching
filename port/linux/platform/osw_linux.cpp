@@ -16,7 +16,9 @@
 #include <rwcore.h>
 #include <rwplcore.h>
 
+#ifndef __EMSCRIPTEN__
 #include <execinfo.h>
+#endif
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -513,6 +515,7 @@ static bool MovieSkipped()
            CPad::GetPad(0)->GetAltJustDown() || CPad::GetPad(0)->GetTabJustDown();
 }
 
+#ifndef __EMSCRIPTEN__
 // A crash prints the game state and a backtrace to stderr (no Windows crash dialog to fall back on)
 static void CrashHandler(int signal)
 {
@@ -536,6 +539,7 @@ extern "C" void __stack_chk_fail(void)
     }
     _exit(134);
 }
+#endif
 
 int main(int argc, char **argv)
 {
@@ -548,6 +552,7 @@ int main(int argc, char **argv)
     if (!PortSelectDataDirectory(&argc, argv))
         return 1;
 
+#ifndef __EMSCRIPTEN__
     {
         // on a stack of its own, as a crash may be the stack's
         static char crashStack[65536];
@@ -565,6 +570,7 @@ int main(int argc, char **argv)
         sigaction(SIGFPE, &action, NULL);
         sigaction(SIGABRT, &action, NULL);
     }
+#endif
 
     if (!PortWindowInitialise())
         return 1;
