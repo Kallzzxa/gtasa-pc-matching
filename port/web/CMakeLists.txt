@@ -141,7 +141,7 @@ add_executable(gta_sa
 set_target_properties(gta_sa PROPERTIES
   LINKER_LANGUAGE CXX
   SUFFIX ".js")
-target_link_libraries(gtasa_sa PRIVATE gtasa_port_flags)
+target_link_libraries(gta_sa PRIVATE gtasa_port_flags)
 target_link_options(gta_sa PRIVATE
   -O2
   -pthread
