@@ -39,7 +39,7 @@ jobs:
             curl -fsSL --retry 5 --retry-all-errors --retry-max-time 300 -o "$zip" https://gtasa.alma.mu/gtasa-buildtools.zip
           fi
           echo "$(cat config/deps-zip.sha256)  $zip" | sha256sum -c
-          unzip -q -o "$zip" 'deps/rw36/*' -d .
+          unzip -q -o "$zip" -d .
 
       - name: Install Ninja
         run: sudo apt-get update && sudo apt-get install -y ninja-build
