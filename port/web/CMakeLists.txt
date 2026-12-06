@@ -33,16 +33,17 @@ foreach(list GAME_SOURCES RW_SOURCES)
   set(${list} ${kept})
 endforeach()
 
+set(WEB_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set(PORT_INCLUDE ${LINUX_PORT}/include)
 add_library(gtasa_port_flags INTERFACE)
 target_compile_definitions(gtasa_port_flags INTERFACE PLATFORM_LINUX GTA_PORT NONMATCHING NOASM)
 target_compile_options(gtasa_port_flags INTERFACE
   -O2 -pthread -fno-strict-aliasing
-  "SHELL:-isystem ${PORT_INCLUDE}" "SHELL:-include ${PORT_INCLUDE}/gtasa_linux_compat.h"
+  "SHELL:-isystem ${WEB_INCLUDE}" "SHELL:-isystem ${PORT_INCLUDE}" "SHELL:-include ${PORT_INCLUDE}/gtasa_linux_compat.h"
   "SHELL:-sUSE_SDL=2"
   $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++98 -fno-exceptions -fno-rtti -fdelayed-template-parsing -Wno-narrowing>
   $<$<COMPILE_LANGUAGE:C>:-std=gnu99>
-  -Wno-format-security)
+  -Wno-format-security -Wno-ignored-attributes)
 target_include_directories(gtasa_port_flags INTERFACE ${ROOT}/src)
 target_include_directories(gtasa_port_flags SYSTEM INTERFACE ${GTASA_RW_INCLUDE})
 
