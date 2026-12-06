@@ -1,0 +1,73 @@
+name: web-port
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'port/web/**'
+      - 'port/linux/**'
+      - 'src/**'
+      - '.github/workflows/web-port.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-port-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-web:
+    name: Build WebAssembly (Emscripten)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore toolchain zip cache
+        id: zip-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/gtasa-deps/gtasa-buildtools.zip
+          key: gtasa-buildtools-${{ hashFiles('config/deps-zip.sha256') }}
+
+      - name: Fetch RenderWare 3.6 SDK headers from deps zip
+        run: |
+          zip=~/gtasa-deps/gtasa-buildtools.zip
+          mkdir -p ~/gtasa-deps
+          if [ ! -f "$zip" ]; then
+            curl -fsSL --retry 5 --retry-all-errors --retry-max-time 300 -o "$zip" https://gtasa.alma.mu/gtasa-buildtools.zip
+          fi
+          echo "$(cat config/deps-zip.sha256)  $zip" | sha256sum -c
+          unzip -q -o "$zip" 'deps/rw36/*' -d .
+
+      - name: Install Ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: Setup Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 'latest'
+
+      - name: Configure WebAssembly build
+        run: emcmake cmake -S port/web -B build/web -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build WebAssembly
+        run: cmake --build build/web -- -j"$(nproc)"
+
+      - name: Package web dist
+        run: |
+          mkdir -p dist
+          cp port/web/web/index.html port/web/web/coi-serviceworker.js dist/
+          cp build/web/gta_sa.js build/web/gta_sa.wasm dist/
+          if [ -f build/web/gta_sa.worker.js ]; then
+            cp build/web/gta_sa.worker.js dist/
+          fi
+          ls -lh dist/
+
+      - name: Upload web build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gtasa-web-dist
+          path: dist/
+          retention-days: 14
